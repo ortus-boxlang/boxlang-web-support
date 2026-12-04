@@ -365,22 +365,23 @@ public class WebRequestBoxContext extends RequestBoxContext {
 	@Override
 	public ScopeSearchResult scopeFindNearby( Key key, IScope defaultScope, boolean shallow, boolean forAssign ) {
 
-		// In query loop?
-		if ( !forAssign ) {
-			var querySearch = queryFindNearby( key );
-			if ( querySearch != null ) {
-				return querySearch;
+		if ( !isKeyVisibleScope( key, true, shallow ) ) {
+			// In query loop?
+			if ( !forAssign ) {
+				var querySearch = queryFindNearby( key );
+				if ( querySearch != null ) {
+					return querySearch;
+				}
+			}
+
+			// In Variables scope? (thread-safe lookup and get)
+			Object result = variablesScope.getRaw( key );
+			// Null means not found
+			if ( isDefined( result, forAssign ) ) {
+				// Unwrap the value now in case it was really actually null for real
+				return new ScopeSearchResult( variablesScope, Struct.unWrapNull( result ), key );
 			}
 		}
-
-		// In Variables scope? (thread-safe lookup and get)
-		Object result = variablesScope.getRaw( key );
-		// Null means not found
-		if ( isDefined( result, forAssign ) ) {
-			// Unwrap the value now in case it was really actually null for real
-			return new ScopeSearchResult( variablesScope, Struct.unWrapNull( result ), key );
-		}
-
 		if ( shallow ) {
 			return null;
 		}
@@ -419,7 +420,7 @@ public class WebRequestBoxContext extends RequestBoxContext {
 		}
 
 		// We don't look here if just setting a variable
-		if ( !forAssign ) {
+		if ( !forAssign && !isKeyVisibleScope( key, false, false ) ) {
 			Object result = CGIScope.getRaw( key );
 			// Null means not found
 			if ( isDefined( result, forAssign ) ) {
@@ -602,6 +603,27 @@ public class WebRequestBoxContext extends RequestBoxContext {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * A web request is identified by the URL it was addressed with, so that several URLs which are
+	 * rewritten onto one template each get their own cache entry, and the same URL keeps its cache
+	 * entry no matter which template ends up serving it. This mirrors Adobe ColdFusion, whose generated
+	 * cache keys embed the full request URL.
+	 *
+	 * @return The full URL this request was addressed with
+	 */
+	@Override
+	public String getRequestCacheKey() {
+		// The exchange is discarded when the context is shut down, and no thread should touch it after
+		// that. Fall back to the superclass rather than throwing from a context asked mid-teardown.
+		if ( this.httpExchange == null ) {
+			return super.getRequestCacheKey();
+		}
+		StringBuffer requestURL = this.httpExchange.getRequestURL();
+		return requestURL != null ? requestURL.toString() : super.getRequestCacheKey();
+	}
+
+	/**
 	 * Get the request body as a byte array
 	 *
 	 * @return The request body
@@ -631,7 +653,7 @@ public class WebRequestBoxContext extends RequestBoxContext {
 		IStruct	appMappings	= getApplicationListener().getSettings().getAsStruct( Key.mappings );
 		// Only set this if our application this.mappings doesn't already override it
 		if ( appMappings == null || appMappings.get( Key._slash ) == null ) {
-			config.getAsStruct( Key.mappings ).put( Key._slash, Mapping.ofInternal( "/", webRoot ) );
+			config.getAsStruct( Key.mappings ).put( Key._slash, Mapping.ofExternal( "/", webRoot ) );
 		}
 		configCache = config;
 		return config;
