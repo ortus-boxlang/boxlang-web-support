@@ -267,8 +267,8 @@ public class WebRequestBoxContext extends RequestBoxContext {
 		Object expiration = sessionCookieSettings.get( Key.timeout );
 		// The browser will not honor maxAge if expiration is present
 		if ( maxAge == null ) {
-			Instant	now		= Instant.now();
-			Instant	expires	= null;
+			Instant	now				= Instant.now();
+			Instant	expires			= null;
 			boolean	browserSession	= false;
 
 			if ( expiration != null ) {

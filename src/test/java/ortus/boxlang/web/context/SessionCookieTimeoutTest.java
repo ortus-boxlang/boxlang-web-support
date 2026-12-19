@@ -78,10 +78,10 @@ public class SessionCookieTimeoutTest extends BaseWebTest {
 	@Test
 	@DisplayName( "Fractional days are converted to seconds" )
 	public void testFractionalDays() {
-		long		before		= System.currentTimeMillis();
-		BoxCookie	cookie		= issueSessionCookie( 0.5 );
-		long		after		= System.currentTimeMillis();
-		long		halfDay		= Duration.ofHours( 12 ).toMillis();
+		long		before	= System.currentTimeMillis();
+		BoxCookie	cookie	= issueSessionCookie( 0.5 );
+		long		after	= System.currentTimeMillis();
+		long		halfDay	= Duration.ofHours( 12 ).toMillis();
 
 		assertThat( cookie.getExpires().getTime() ).isAtLeast( before + halfDay );
 		assertThat( cookie.getExpires().getTime() ).isAtMost( after + halfDay );
@@ -93,10 +93,10 @@ public class SessionCookieTimeoutTest extends BaseWebTest {
 	@Test
 	@DisplayName( "Numeric strings are interpreted as days" )
 	public void testNumericString() {
-		long		before		= System.currentTimeMillis();
-		BoxCookie	cookie		= issueSessionCookie( "0.5" );
-		long		after		= System.currentTimeMillis();
-		long		halfDay		= Duration.ofHours( 12 ).toMillis();
+		long		before	= System.currentTimeMillis();
+		BoxCookie	cookie	= issueSessionCookie( "0.5" );
+		long		after	= System.currentTimeMillis();
+		long		halfDay	= Duration.ofHours( 12 ).toMillis();
 
 		assertThat( cookie.getExpires().getTime() ).isAtLeast( before + halfDay );
 		assertThat( cookie.getExpires().getTime() ).isAtMost( after + halfDay );
@@ -153,9 +153,9 @@ public class SessionCookieTimeoutTest extends BaseWebTest {
 	@Test
 	@DisplayName( "Known date classes are treated as absolute expiration timestamps" )
 	public void testAbsoluteDate() {
-		Date absoluteExpiry = Date.from( Instant.parse( "2030-01-02T03:04:05Z" ) );
+		Date		absoluteExpiry	= Date.from( Instant.parse( "2030-01-02T03:04:05Z" ) );
 
-		BoxCookie cookie = issueSessionCookie( absoluteExpiry );
+		BoxCookie	cookie			= issueSessionCookie( absoluteExpiry );
 
 		assertThat( cookie.getExpires() ).isEqualTo( absoluteExpiry );
 	}
