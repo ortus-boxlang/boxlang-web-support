@@ -32,6 +32,8 @@ import ortus.boxlang.runtime.context.IBoxContext.ScopeSearchResult;
 import ortus.boxlang.runtime.context.RequestBoxContext;
 import ortus.boxlang.runtime.context.SessionBoxContext;
 import ortus.boxlang.runtime.dynamic.casters.BooleanCaster;
+import ortus.boxlang.runtime.dynamic.casters.DateTimeCaster;
+import ortus.boxlang.runtime.dynamic.casters.NumberCaster;
 import ortus.boxlang.runtime.dynamic.casters.StringCaster;
 import ortus.boxlang.runtime.scopes.IScope;
 import ortus.boxlang.runtime.scopes.Key;
@@ -43,6 +45,7 @@ import ortus.boxlang.runtime.types.UDF;
 import ortus.boxlang.runtime.types.exceptions.BoxRuntimeException;
 import ortus.boxlang.runtime.types.exceptions.ExceptionUtil;
 import ortus.boxlang.runtime.types.exceptions.ScopeNotFoundException;
+import ortus.boxlang.runtime.types.util.DateTimeHelper;
 import ortus.boxlang.runtime.util.Mapping;
 import ortus.boxlang.web.exchange.BoxCookie;
 import ortus.boxlang.web.exchange.DetachedHTTPExchange;
@@ -264,13 +267,42 @@ public class WebRequestBoxContext extends RequestBoxContext {
 		Object expiration = sessionCookieSettings.get( Key.timeout );
 		// The browser will not honor maxAge if expiration is present
 		if ( maxAge == null ) {
-			if ( expiration instanceof DateTime expireDateTime ) {
-				sessionCookie.setExpires( Date.from( expireDateTime.toInstant() ) );
-			} else if ( expiration instanceof Duration expireDuration ) {
-				sessionCookie.setExpires( Date.from( Instant.now().plus( expireDuration ) ) );
-			} else {
-				sessionCookie.setExpires(
-				    Date.from( sessionCookieDefaults.getAsDateTime( Key.timeout ).toInstant() ) );
+			Instant	now		= Instant.now();
+			Instant	expires	= null;
+			boolean	browserSession	= false;
+
+			if ( expiration != null ) {
+				if ( DateTimeCaster.isKnownDateClass( expiration ) ) {
+					expires = DateTimeCaster.cast( expiration ).toInstant();
+				} else if ( expiration instanceof Duration expireDuration ) {
+					expires = now.plus( expireDuration );
+				} else {
+					Number expireDays = NumberCaster.attempt( expiration ).orElse( null );
+					if ( expireDays != null ) {
+						double days = expireDays.doubleValue();
+						if ( days < 0 ) {
+							// Negative values (conventionally -1) create a browser-session cookie with no expiry
+							browserSession = true;
+						} else {
+							// Bare numbers are fractional days, matching Adobe CF and Lucee
+							expires = now.plusSeconds( ( long ) ( days * 86_400L ) );
+						}
+					} else if ( expiration instanceof String timespanString ) {
+						// Lucee accepts a comma-delimited timespan string: days,hours,minutes,seconds
+						try {
+							expires = now.plus( DateTimeHelper.timespanToDuration( timespanString ) );
+						} catch ( IllegalArgumentException e ) {
+							// Invalid timespan string falls back to the default below
+						}
+					}
+				}
+			}
+
+			if ( !browserSession ) {
+				if ( expires == null ) {
+					expires = sessionCookieDefaults.getAsDateTime( Key.timeout ).toInstant();
+				}
+				sessionCookie.setExpires( Date.from( expires ) );
 			}
 		} else {
 			sessionCookie.setMaxAge( maxAge );
