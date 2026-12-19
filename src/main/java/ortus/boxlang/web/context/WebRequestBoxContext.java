@@ -28,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import ortus.boxlang.runtime.BoxRuntime;
 import ortus.boxlang.runtime.context.IBoxContext;
-import ortus.boxlang.runtime.context.IBoxContext.ScopeSearchResult;
 import ortus.boxlang.runtime.context.RequestBoxContext;
 import ortus.boxlang.runtime.context.SessionBoxContext;
 import ortus.boxlang.runtime.dynamic.casters.BooleanCaster;
@@ -265,7 +264,7 @@ public class WebRequestBoxContext extends RequestBoxContext {
 		    .map( sessionCookie::setSameSiteMode );
 
 		Object expiration = sessionCookieSettings.get( Key.timeout );
-		// The browser will not honor maxAge if expiration is present
+		// The browser will not honor maxAge if expiration is present.
 		if ( maxAge == null ) {
 			Instant	now				= Instant.now();
 			Instant	expires			= null;
